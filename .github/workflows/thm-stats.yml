@@ -2,7 +2,7 @@ name: TryHackMe stats
 
 on:
   schedule:
-    - cron: "17 5 * * *"   # her gun 05:17 UTC (08:17 Turkiye saati)
+    - cron: "0 4 * * *"    # her gun 04:00 UTC (GMT+0) = 07:00 Turkiye saati, 24 saatte bir
   workflow_dispatch:       # Actions sekmesinden elle calistirmak icin
   push:                    # script ya da bu dosya degisince hemen calisir
     branches: [main]
