@@ -1,0 +1,58 @@
+name: TryHackMe stats
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # her gun 05:17 UTC (08:17 Turkiye saati)
+  workflow_dispatch:       # Actions sekmesinden elle calistirmak icin
+  push:                    # script ya da bu dosya degisince hemen calisir
+    branches: [main]
+    paths:
+      - ".github/workflows/thm-stats.yml"
+      - "scripts/**"
+
+permissions:
+  contents: write
+
+concurrency:                 # ayni anda iki calisma olmasin (push cakismasi)
+  group: thm-stats
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      THM_USERNAME: 7xgsfqpx5mxb9yd3   # TryHackMe kullanici adin
+      OUT_DIR: thm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Istatistikleri cek
+        run: |
+          set +e
+          python scripts/thm_stats.py --username "$THM_USERNAME" --out "$OUT_DIR"
+          code=$?
+          # 3 = TryHackMe bot korumasi devrede; gercek tarayici kurup tekrar dene
+          if [ "$code" -eq 3 ]; then
+            pip install --quiet playwright
+            python -m playwright install --with-deps chromium
+            python scripts/thm_stats.py --username "$THM_USERNAME" --out "$OUT_DIR" --browser
+            code=$?
+          fi
+          exit $code
+
+      - name: Degistiyse commit'le
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUT_DIR"
+          if git diff --cached --quiet; then
+            echo "Degisiklik yok."
+          else
+            git commit -m "thm: istatistikleri guncelle"
+            git pull --rebase origin "${GITHUB_REF_NAME}"   # bu arada README vb. degistiyse
+            git push
+          fi
